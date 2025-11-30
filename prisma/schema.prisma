@@ -1,0 +1,152 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String?
+  avatar      String?
+  bio         String?
+  reputation  Int      @default(0)
+  role        UserRole @default(USER)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts       Post[]
+  comments    Comment[]
+  votes       Vote[]
+  moderations Moderation[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  color       String?
+  icon        String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts       Post[]
+}
+
+model Post {
+  id           String     @id @default(cuid())
+  title        String
+  content      String
+  slug         String     @unique
+  views        Int        @default(0)
+  isPinned     Boolean    @default(false)
+  isLocked     Boolean    @default(false)
+  isApproved   Boolean    @default(true)
+  status       PostStatus @default(PUBLISHED)
+  authorId     String
+  categoryId   String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category     Category   @relation(fields: [categoryId], references: [id])
+  comments     Comment[]
+  votes        Vote[]
+  moderations  Moderation[]
+}
+
+model Comment {
+  id         String      @id @default(cuid())
+  content    String
+  isApproved Boolean     @default(true)
+  authorId   String
+  postId     String
+  parentId   String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  author     User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post       Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent     Comment?    @relation("CommentReplies", fields: [parentId], references: [id])
+  replies    Comment[]   @relation("CommentReplies")
+  votes      Vote[]
+  moderations Moderation[]
+}
+
+model Vote {
+  id        String     @id @default(cuid())
+  type      VoteType
+  userId    String
+  postId    String?
+  commentId String?
+  createdAt DateTime   @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment?   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+}
+
+model Moderation {
+  id          String           @id @default(cuid())
+  type        ModerationType
+  reason      String?
+  aiScore     Float?
+  aiReason    String?
+  isApproved  Boolean          @default(false)
+  moderatorId String?
+  contentId   String
+  contentType ModeratedContent
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  moderator   User?            @relation(fields: [moderatorId], references: [id])
+  post        Post?            @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  comment     Comment?         @relation(fields: [contentId], references: [id], onDelete: Cascade)
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  DELETED
+}
+
+enum VoteType {
+  UP
+  DOWN
+}
+
+enum ModerationType {
+  SPAM
+  INAPPROPRIATE
+  HARASSMENT
+  OFF_TOPIC
+  DUPLICATE
+  LOW_QUALITY
+  AI_FLAGGED
+}
+
+enum ModeratedContent {
+  POST
+  COMMENT
+}
